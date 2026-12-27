@@ -6,8 +6,8 @@ Kundenservicegrad des Systems (bedient / Nachfrage). Die Verfahren sehen nur ein
   - "inpair": in jedem Nachbarpaar bekommt ein zufälliger Standort B,
   - "cluster": ganze Nachbarpaare zufällig auf B,
   - "switchback": alle Standorte wechseln gemeinsam blockweise, die ersten k Tage jedes Blocks bleiben außen vor.
-Kennzahl: Herkunft (Kunde zählt dort, wo er bedient wird) oder lokal (am Standort bedient durch eigene Nachfrage plus
-eingehenden Überlauf)."""
+Kennzahl: Herkunft (Kunde zählt am Standort seiner Nachfrage, auch wenn der Nachbar ihn bedient) oder lokal (am Standort
+bedient durch eigene Nachfrage plus eingehenden Überlauf)."""
 
 import numpy as np
 

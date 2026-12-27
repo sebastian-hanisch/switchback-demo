@@ -10,6 +10,7 @@ import pytest
 
 import swb_constants as C
 import swb_evaluation as E
+import swb_world as W
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -49,6 +50,30 @@ def test_neighbours_move_each_other(cells):
         t = q_row(cells, q)["_truth"]
         assert (t["decomp_a"], t["decomp_b"]) == pytest.approx((a, b), abs=0.01), q
     assert q_row(cells, 0.0)["_truth"]["decomp_a"] == 0.0
+
+
+def test_the_neighbour_helps_the_all_a_world_more():
+    demand = E.demand_for(2000, tag=3)
+    served = {}
+    for q in (0.0, 1.0):
+        for z in (C.Z_A, C.Z_B):
+            acc = W.simulate(demand, z, q)
+            total = acc["d"].sum(axis=1)
+            served[(q, z)] = (100 * (acc["own"].sum(axis=1) / total).mean(), 100 * (acc["vin"].sum(axis=1) / total).mean())
+    assert (served[(1.0, C.Z_A)][1], served[(1.0, C.Z_B)][1]) == pytest.approx((3.93, 2.65), abs=0.01)
+    gain = tuple(served[(1.0, z)][0] - served[(0.0, z)][0] for z in (C.Z_A, C.Z_B))
+    assert gain == pytest.approx((1.66, 0.81), abs=0.01)
+
+
+def test_cluster_is_ahead_of_the_site_comparison_from_q_04_on(cells):
+    for q in (0.1, 0.2, 0.3):
+        row = q_row(cells, q)
+        assert row["complete"]["rmse"] < row["cluster"]["rmse"], q
+    for q in (0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0):
+        row = q_row(cells, q)
+        assert row["cluster"]["rmse"] < row["complete"]["rmse"], q
+    got = [q_row(cells, 0.4)[m]["rmse"] for m in ("complete", "cluster", "switchback")]
+    assert got == pytest.approx([0.76, 0.75, 0.77], abs=0.01)
 
 
 def test_bias_by_design_with_origin_metric(cells):
@@ -110,8 +135,9 @@ def test_switchback_without_washout_loses_part_of_the_effect(cells):
 
 
 def test_washout_removes_the_carryover_and_the_weekday_trap_remains(cells):
-    for length in (3, 10, 14, 28):
-        assert abs(l_row(cells, length, 2)["carryover"]) < 0.06, length
+    for length in (3, 4, 5, 7, 10, 14, 21, 28):
+        assert abs(l_row(cells, length, 2)["carryover"]) < 0.08, length
+    assert [l_row(cells, length, 2)["carryover"] for length in (1, 2)] == pytest.approx([-2.61, -2.54], abs=0.01)
     assert l_row(cells, 7, 2)["day_selection"] == pytest.approx(-0.27, abs=0.02)
     assert l_row(cells, 14, 2)["day_selection"] == pytest.approx(-0.11, abs=0.02)
     assert l_row(cells, 10, 2)["day_selection"] == pytest.approx(0.01, abs=0.02)

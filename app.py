@@ -84,7 +84,8 @@ with st.expander("So ist das Netz aufgebaut", expanded=True):
 - **Vier Zuteilungen:** *je Standort* (die Hälfte aller Standorte zufällig auf B), *im Nachbarpaar* (in jedem Paar bekommt einer
   B), *Cluster* (ganze Paare gemeinsam) und *Switchback* (alle Standorte gleichzeitig, in Blöcken von L Tagen; die ersten k
   Tage jedes Blocks werden nicht ausgewertet, weil die Bestellungen von gestern noch wirken).
-- **Zwei Kennzahlen:** *Herkunft* zählt jeden Kunden dort, wo er bedient wird (das ist die Wirkung auf das System); *lokal*
+- **Zwei Kennzahlen:** *Herkunft* zählt jeden Kunden an dem Standort, an dem seine Nachfrage entstand, auch wenn der
+  Nachbar ihn bedient (über alle Standorte ergibt das den Servicegrad des Systems); *lokal*
   teilt je Standort das dort Bedienten durch eigene Nachfrage plus eingehenden Überlauf (der Nenner ändert sich mit).
         """
     )
@@ -146,7 +147,8 @@ if q > 0:
         f"{C.fmt_pp(one['decomp_b'])} anders als in einer Welt, in der alle B fahren, die mit Regel A um "
         f"{C.fmt_pp(one['decomp_a'])} anders als in einer Welt, in der alle A fahren (Kennzahl Herkunft). B-Standorte "
         "verlieren, weil ihr schlechter versorgter Nachbar zu ihnen ausweicht; A-Standorte gewinnen, weil ihr Überlauf beim "
-        "B-Nachbarn bedient wird. Der Vergleich beider Gruppen ist deshalb kleiner als die Wirkung auf das System."
+        "B-Nachbarn bedient wird. Beides verkleinert den Unterschied beider Gruppen. In einem einzelnen Netz kann er durch den "
+        "Zufall der Zuteilung trotzdem über der Wirkung auf das System liegen; das Mittel über viele Netze steht unten."
     )
 if k >= length:
     st.caption(f"k = {k} ist nicht kleiner als L = {length}: gewertet wird nur der letzte Tag jedes Blocks.")
@@ -172,9 +174,10 @@ st.caption(
 )
 if q == 0:
     st.success(
-        "**Ohne Ausweichen sind alle vier Verfahren im Mittel richtig.** Der Switchback streut mehr "
-        f"(Streuung {C.fmt_num(many['switchback']['sd'], 2)} gegen {C.fmt_num(many['complete']['sd'], 2)} beim Vergleich je "
-        "Standort): er tauscht Teststärke gegen einen Schutz, den es hier nicht braucht."
+        "**Ohne Ausweichen beeinflussen sich die Standorte nicht.** Die drei Zuteilungen über Standorte weichen im Mittel um "
+        f"höchstens {C.fmt_num(max(abs(many[m]['bias']) for m in ('complete', 'inpair', 'cluster')), 2)} Punkte von der Wahrheit "
+        f"ab, der Switchback um {C.fmt_num(many['switchback']['bias'], 2)} Punkte (L = {length}, k = {k_eff}). Streuung: "
+        f"Switchback {C.fmt_num(many['switchback']['sd'], 2)}, Vergleich je Standort {C.fmt_num(many['complete']['sd'], 2)}."
     )
 else:
     worst = max(("complete", "inpair"), key=lambda m: abs(many[m]["bias"]))
@@ -184,7 +187,9 @@ else:
         f"({C.fmt_num(100 * many[worst]['rel_bias'], 0)} % im ungünstigeren Fall); in {C.fmt_pct(many['inpair']['wrong_sign'])} "
         f"der Netze zeigt der Vergleich im Nachbarpaar keine oder eine negative Wirkung. Der Cluster nach Nachbarpaaren liegt "
         f"bei {C.fmt_num(many['cluster']['mean'], 2)}, der Switchback bei {C.fmt_num(many['switchback']['mean'], 2)}."
-        + (" **Mit der lokalen Kennzahl kippt die Richtung** (alle Verfahren zu hoch): der Nenner enthält fremde Nachfrage."
+        + (" **Mit der lokalen Kennzahl kippt die Richtung** ("
+           + ("alle Verfahren" if all(many[m]["bias"] > 0 for m in C.METHODS) else "die drei Zuteilungen über Standorte")
+           + " zu hoch): der Nenner enthält fremde Nachfrage."
            if metric == "lokal" else "")
     )
 
@@ -203,10 +208,11 @@ st.plotly_chart(
     width="stretch", key=f"qrmse_{metric}")
 c0, c2, c10 = _cell("q", metric, q=0.0), _cell("q", metric, q=0.2), _cell("q", metric, q=1.0)
 st.info(
-    f"Bei q = 0 sind alle Verfahren richtig, und der Vergleich je Standort hat den kleinsten Fehler "
-    f"({C.fmt_num(c0['rows']['complete']['rmse'], 2)} gegen {C.fmt_num(c0['rows']['switchback']['rmse'], 2)} beim Switchback). "
-    f"Bei q = 0,2 ist er noch gleichauf ({C.fmt_num(c2['rows']['complete']['rmse'], 2)} gegen "
-    f"{C.fmt_num(c2['rows']['cluster']['rmse'], 2)} beim Cluster). Bei q = 1 liegt der Fehler beim Vergleich je Standort bei "
+    f"Bei q = 0 sind alle Verfahren im Mittel richtig; der typische Fehler ist je Standort "
+    f"{C.fmt_num(c0['rows']['complete']['rmse'], 2)}, im Nachbarpaar {C.fmt_num(c0['rows']['inpair']['rmse'], 2)}, beim Cluster "
+    f"{C.fmt_num(c0['rows']['cluster']['rmse'], 2)}, beim Switchback {C.fmt_num(c0['rows']['switchback']['rmse'], 2)}. "
+    f"Bei q = 0,2 liegt er je Standort bei {C.fmt_num(c2['rows']['complete']['rmse'], 2)} und beim Cluster bei "
+    f"{C.fmt_num(c2['rows']['cluster']['rmse'], 2)}. Bei q = 1 liegt der Fehler beim Vergleich je Standort bei "
     f"{C.fmt_num(c10['rows']['complete']['rmse'], 2)}, beim Cluster bei {C.fmt_num(c10['rows']['cluster']['rmse'], 2)}, beim "
     f"Switchback bei {C.fmt_num(c10['rows']['switchback']['rmse'], 2)}."
 )
@@ -221,11 +227,14 @@ st.plotly_chart(build_block_sweep(lengths, [r["bias"] for r in lc0], [r["bias"] 
                                   [r["rmse"] for r in lc2], 2), width="stretch", key="block_sweep")
 by_len = dict(zip(lengths, lc2))
 by_len0 = dict(zip(lengths, lc0))
+rest_carry = max(abs(r["carryover"]) for x, r in by_len.items() if x >= 3)
 st.info(
     f"Ohne weggelassene Tage hängt der Servicegrad eines Tages an der Regel von vorgestern: bei Blöcken von 1 Tag schätzt "
     f"der Switchback {C.fmt_num(by_len0[1]['mean'], 2)} statt {C.fmt_num(by_len0[1]['truth'], 2)} Punkten, bei 14 Tagen "
-    f"{C.fmt_num(by_len0[14]['bias'], 2)} Punkte Verzerrung. Mit 2 weggelassenen Tagen (= Wiederbeschaffungszeit) verschwindet "
-    f"die Nachwirkung. **Wochentagsfalle:** ist L ein Vielfaches von 7, fallen immer dieselben Wochentage weg; bei L = 7 "
+    f"{C.fmt_num(by_len0[14]['bias'], 2)} Punkte Verzerrung. Mit 2 weggelassenen Tagen (= Wiederbeschaffungszeit) bleiben ab "
+    f"L = 3 höchstens {C.fmt_num(rest_carry, 2)} Punkte Nachwirkung; bei L = 1 und 2 lassen sich keine 2 Tage weglassen "
+    f"({C.fmt_num(by_len[1]['carryover'], 2)} und {C.fmt_num(by_len[2]['carryover'], 2)} Punkte bleiben). "
+    f"**Wochentagsfalle:** ist L ein Vielfaches von 7, fallen immer dieselben Wochentage weg; bei L = 7 "
     f"entsteht dadurch {C.fmt_num(by_len[7]['day_selection'], 2)} Punkte Verzerrung, bei L = 10 praktisch keine "
     f"({C.fmt_num(by_len[10]['day_selection'], 2)})."
 )
@@ -257,10 +266,11 @@ with st.expander("📐 Mathematische Formulierung"):
 **Wirkung auf das System.** Mit allen Standorten auf Regel $r$ ist der Servicegrad $F_r = \sum_i \mathrm{bedient}_i /
 \sum_i D_i$. Die Wahrheit ist $\Delta = F_B - F_A$ bei gleicher Nachfrage.
 
-**Warum der Vergleich je Standort daneben liegt.** Ein Standort mit Regel B bekommt Überlauf von seinem Nachbarn (mit Regel A,
-der öfter Fehlmengen hat) und hat dadurch weniger Bestand für die eigene Kundschaft; der Nachbar mit A wird entlastet, weil
-sein Überlauf bedient wird. Der Vergleich beider Gruppen $\hat\Delta_{\text{Standort}} = F_B^{(B)} - F_A^{(A)}$ ist in der
-gemischten Welt kleiner als $\Delta$, solange die Kennzahl die Herkunft zählt. Mit der lokalen Kennzahl
+**Warum der Vergleich je Standort daneben liegt.** Steht neben einem Standort mit Regel B einer mit Regel A (der öfter
+Fehlmengen hat), bekommt der B-Standort dessen Überlauf und hat dadurch weniger Bestand für die eigene Kundschaft; der
+A-Standort wird entlastet, weil sein Überlauf bedient wird. Der Vergleich beider Gruppen
+$\hat\Delta_{\text{Standort}} = F_B^{(B)} - F_A^{(A)}$ ist in der gemischten Welt im Mittel kleiner als $\Delta$, solange die
+Kennzahl die Herkunft zählt. Mit der lokalen Kennzahl
 $\frac{\mathrm{bedient}_i}{D_i + \mathrm{eingehend}_i}$ ändert sich der Nenner mit, und die Richtung kippt.
 
 **Cluster.** Wird das ganze Paar gemeinsam zugeteilt, bleibt jede Interferenz im Paar; in der Herkunftskennzahl gilt

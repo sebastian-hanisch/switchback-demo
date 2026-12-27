@@ -21,7 +21,7 @@ L_MIN, L_MAX, DEFAULT_L = 1, 28, 14                       # Blocklänge des Swit
 K_MIN, K_MAX, DEFAULT_K = 0, 5, 2                         # weggelassene Tage am Blockanfang (Einschwingen)
 METRICS = ("herkunft", "lokal")
 METRIC_LABELS = {
-    "herkunft": "Kunde zählt, wo er bedient wird (Herkunft)",
+    "herkunft": "Kunde zählt am Herkunftsstandort (Herkunft)",
     "lokal": "Standort zählt, was bei ihm bedient wird (lokal)",
 }
 SEED_MAX, DEFAULT_SEED = 999999, 458

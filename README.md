@@ -25,8 +25,8 @@ wechseln lassen (Switchback)?
 - **Vier Zuteilungen** (`swb_evaluation.py`): je Standort zufällig (die Hälfte der Standorte B), im Nachbarpaar (in jedem Paar
   bekommt einer B), Cluster (Paare gemeinsam), Switchback (alle Standorte in Blöcken von L Tagen, die ersten k Tage jedes Blocks
   nicht ausgewertet).
-- **Zwei Kennzahlen:** *Herkunft* (Kunde zählt dort, wo er bedient wird) und *lokal* (am Standort bedient / eigene Nachfrage plus
-  eingehender Überlauf).
+- **Zwei Kennzahlen:** *Herkunft* (Kunde zählt an dem Standort, an dem seine Nachfrage entstand, auch wenn der Nachbar ihn
+  bedient) und *lokal* (am Standort bedient / eigene Nachfrage plus eingehender Überlauf).
 - **Simulationen:** 2 000 Netze je Zelle in `precomputed_sweeps.json`, 1 000 live in der App; die Nachfrage kommt aus SplitMix64,
   die negativ-binomiale Inversion über eine Verteilungstabelle je Standort und Wochentag.
 
@@ -37,7 +37,7 @@ Netzes in Prozentpunkten Servicegrad; Kennzahl Herkunft, wenn nicht anders genan
 
 | Frage | Befund |
 |---|---|
-| Wie groß ist die Wirkung auf das System? | Sie **schrumpft mit dem Ausweichen**: **3,54** Punkte bei q = 0, **2,87** bei 0,2, **2,59** bei 0,3, **2,14** bei 0,5, **1,40** bei q = 1 (A-Standorte profitieren vom B-Nachbarn). |
+| Wie groß ist die Wirkung auf das System? | Sie **schrumpft mit dem Ausweichen**: **3,54** Punkte bei q = 0, **2,87** bei 0,2, **2,59** bei 0,3, **2,14** bei 0,5, **1,40** bei q = 1. Beide Vergleichswelten sind rein; der Nachbar hilft der Welt „alle A“ mehr: bei q = 1 bedient er dort **3,93** % der Nachfrage, in „alle B“ **2,65** %, und die eigene Bedienung steigt gegenüber q = 0 um **1,66** statt **0,81** Punkte. |
 | Wie verändert der Nachbar die Standorte? | Bei q = 0,3 liegen B-Standorte um **−0,16** Punkte unter der Welt „alle B“, A-Standorte um **+0,26** über der Welt „alle A“ (q = 1: **−0,44** und **+0,71**). |
 | Ohne Ausweichen? | Alle vier Verfahren im Mittel richtig (Verzerrung unter 0,1). Typischer Fehler (RMSE) je Standort **1,13**, Nachbarpaar 1,10, Cluster 1,10, Switchback **1,19**. |
 | Bei q = 0,3? | Verzerrung je Standort **−0,22** (−9 %), im Nachbarpaar **−0,43** (−17 %), Cluster **0,00**, Switchback **−0,08** (−3 %); RMSE **0,81 / 0,84 / 0,84 / 0,86**. |
@@ -45,7 +45,7 @@ Netzes in Prozentpunkten Servicegrad; Kennzahl Herkunft, wenn nicht anders genan
 | Wie oft sieht es aus, als wäre B nutzlos? | Bei q = 1 zeigt der Vergleich im Nachbarpaar in **26,8 %** der Netze eine Wirkung ≤ 0, je Standort **4,8 %**, Cluster und Switchback **0,8 %**. |
 | Und mit der lokalen Kennzahl? | **Alle Verfahren zu hoch.** Bei q = 0,3: **+0,62 / +0,41 / +0,83 / +0,75** Punkte; bei q = 1 beim Cluster **+2,31** (**+165 %**), je Standort **+1,47** (+105 %). Der Cluster ist hier am schlechtesten, weil er die Nachbarn sauber trennt und der Nenner fremde Nachfrage trotzdem mitzählt. |
 | Switchback ohne weggelassene Tage? | Bei Blöcken von 1 Tag **−2,61** Punkte (die Wirkung verschwindet, **50,1 %** der Netze ≤ 0); bei q = 0,3 gehen **37 %** der Wirkung bei L = 7, **19 %** bei L = 14 und **10 %** bei L = 28 verloren (−0,95 / −0,49 / −0,26). |
-| Mit 2 weggelassenen Tagen? | Die Nachwirkung verschwindet (unter 0,06 Punkte). Es bleibt die **Wochentagsfalle**: bei L = 7 **−0,27**, bei L = 14 **−0,11**, bei L = 28 **−0,05**, bei L = 10 **+0,01** Punkte, weil bei Vielfachen von 7 immer dieselben Wochentage wegfallen. |
+| Mit 2 weggelassenen Tagen? | Von L = 3 bis 28 bleiben höchstens **0,08** Punkte Nachwirkung; bei L = 1 und 2 lassen sich keine 2 Tage weglassen (**−2,61** und **−2,54**). Es bleibt außerdem die **Wochentagsfalle**: bei L = 7 **−0,27**, bei L = 14 **−0,11**, bei L = 28 **−0,05**, bei L = 10 **+0,01** Punkte, weil bei Vielfachen von 7 immer dieselben Wochentage wegfallen. |
 | Welche Blocklänge hat den kleinsten Fehler? | Bei k = 2: L = 3 **1,28**, L = 7 **0,87**, L = 10 **0,94**, L = 14 **0,86**, L = 28 **0,86**. |
 | Default-Seed 458 (q = 0,3) | Wahre Wirkung **2,42**; je Standort **2,33**, im Nachbarpaar **1,91**, Cluster **2,41**, Switchback **2,12**. |
 
@@ -55,8 +55,8 @@ Netzes in Prozentpunkten Servicegrad; Kennzahl Herkunft, wenn nicht anders genan
   Order-up-to-Regel nicht: die Bestellung ist Nachfrage von gestern plus Rückstand, unabhängig von z, und die Lieferungen sind in
   allen Welten gleich (Vorab-Messreihe Phase 0: Interferenz exakt 0). Echte Interferenz entsteht erst durch den **Nachfrageüberlauf
   zwischen Nachbarn**, den dieses Stück modelliert; der Ausweichanteil q ist eine Modellannahme, kein Betriebsmesswert.
-- **Der Standort-Vergleich ist bei kleinem q gut genug.** Bis q = 0,2 ist sein Fehler gleichauf oder kleiner als bei Cluster
-  und Switchback (0,89 gegen 0,93 und 0,96 bei q = 0,2): Der Schutz kostet Teststärke und lohnt erst bei starkem Ausweichen.
+- **Beim Herkunfts-Servicegrad liegt der Cluster erst ab q = 0,4 vor dem Standort-Vergleich.** Typischer Fehler je Standort,
+  Cluster, Switchback: q = 0: 1,13 / 1,10 / 1,19; q = 0,2: 0,89 / 0,93 / 0,96; q = 0,4: 0,76 / 0,75 / 0,77.
 - **Die Richtung hängt an der Kennzahl.** Der Herkunfts-Servicegrad unterschätzt, der lokale überschätzt; wer ein Dashboard
   je Standort liest, bekommt eine Wirkung mit anderem Vorzeichen des Fehlers als der Systemeffekt.
 - **Der Cluster rettet die Herkunftskennzahl, nicht die lokale.** Selbst bei sauberer Trennung bleibt der Nenner
